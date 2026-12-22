@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Larp Booster — booster Windowsa dla graczy</title>
+<meta name="description" content="Tweaki z wyjaśnieniami, overlay z FPS, test komputera i porządki. Darmowy booster Windowsa napisany w Rust.">
+<meta name="theme-color" content="#0b0a09">
+<meta name="color-scheme" content="dark">
+<meta property="og:title" content="Larp Booster">
+<meta property="og:description" content="Booster Windowsa dla graczy, w którym wiadomo, co się klika.">
+<meta property="og:image" content="https://larpclient.github.io/larp-booster/img/start.png">
+<meta property="og:url" content="https://larpclient.github.io/larp-booster/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 30 16 16 30 2 16z' fill='%23d6af5f'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#0b0a09;--card:#14120f;--line:#2a251c;--text:#f2ede2;--muted:#9a9284;--gold:#d6af5f;--gold-l:#f0d596;--ok:#86c98a;--ease:cubic-bezier(.16,1,.3,1)}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 "Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit;text-decoration:none}
+img{display:block;max-width:100%}
+h1,h2,h3{margin:0;line-height:1.08;letter-spacing:-.025em;font-weight:600}
+h2{font-size:clamp(30px,5vw,48px)}
+p{margin:0}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:6px}
+.wrap{width:min(1060px,100% - 40px);margin-inline:auto}
+main{display:block;overflow-x:clip}
+.gold{color:var(--gold)}
+#snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5;opacity:.6}
+#progress{position:fixed;top:0;left:0;height:2px;width:100%;background:var(--gold);transform-origin:0 50%;transform:scaleX(0);z-index:20}
+
+header{position:sticky;top:0;z-index:10;background:rgba(11,10,9,.72);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;height:62px;gap:12px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700}
+.brand i{width:11px;height:11px;background:var(--gold);transform:rotate(45deg)}
+.brand span{font-weight:300;color:var(--gold);margin-left:-4px}
+nav{display:flex;gap:22px;font-size:14px;color:var(--muted)}
+nav a:hover{color:var(--text)}
+
+.btn{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:15px;padding:13px 22px;border-radius:999px;border:1px solid var(--line);transition:transform .2s,background .2s,border-color .2s,box-shadow .3s}
+.btn:hover{border-color:var(--gold);transform:translateY(-2px)}
+.btn.primary{background:var(--gold);border-color:var(--gold);color:#17130a}
+.btn.primary:hover{background:var(--gold-l);box-shadow:0 10px 36px -10px rgba(214,175,95,.6)}
+
+.hero{text-align:center;padding:96px 0 0;position:relative}
+.hero::before{content:"";position:absolute;inset:-60px 0 auto;height:620px;background:radial-gradient(ellipse 55% 55% at 50% 25%,rgba(214,175,95,.17),transparent 70%);pointer-events:none}
+.hero h1{font-size:clamp(42px,8vw,84px);position:relative}
+.hero h1 em{font-style:normal;background:linear-gradient(100deg,var(--gold) 30%,#fff2cf 50%,var(--gold) 70%) 0 0/220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 5s linear infinite}
+@keyframes shine{to{background-position:-220% 0}}
+.hero p{color:var(--muted);font-size:19px;max-width:46ch;margin:22px auto 0;position:relative}
+.cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:34px;position:relative}
+.small{font-size:13px;color:var(--muted);margin-top:14px}
+.stage{perspective:1400px;margin-top:60px}
+.shot{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--card);box-shadow:0 40px 90px -30px #000,0 0 0 1px rgba(214,175,95,.08)}
+.shot img{width:100%;height:auto}
+#tilt{transform:rotateX(var(--tilt,18deg)) scale(var(--zoom,.94));transform-origin:50% 0;will-change:transform}
+
+section{padding:120px 0 0}
+.head{text-align:center;max-width:620px;margin:0 auto 44px}
+.head p{color:var(--muted);margin-top:14px}
+
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:30px 20px;text-align:center}
+.stat b{display:block;font-size:clamp(40px,6vw,60px);font-weight:300;color:var(--gold-l);line-height:1;font-variant-numeric:tabular-nums}
+.stat small{color:var(--muted);font-size:14px}
+
+/* przed / po: przełączniki */
+.flip{height:300vh;padding:0;margin-top:120px}
+.flip .pin{position:sticky;top:62px;height:calc(100vh - 62px);display:flex;align-items:center}
+.flip .cols{display:grid;grid-template-columns:.8fr 1.2fr;gap:48px;align-items:center;width:100%}
+.flip p{color:var(--muted);margin-top:14px}
+.count{margin-top:26px;font-size:64px;font-weight:300;color:var(--gold);line-height:1;font-variant-numeric:tabular-nums}
+.count small{font-size:16px;color:var(--muted);margin-left:8px}
+.rows{display:grid;gap:10px;list-style:none;margin:0;padding:0}
+.row{display:grid;grid-template-columns:1fr auto;gap:2px 16px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 18px;transition:border-color .35s}
+.row b{font-size:15px;font-weight:600}
+.row span{grid-column:1;font-size:13px;color:var(--muted);transition:color .35s}
+.row span::before{content:attr(data-before)}
+.row i{grid-column:2;grid-row:1/3;width:44px;height:24px;border-radius:999px;background:#2b2822;position:relative;transition:background .35s}
+.row i::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#8d867a;transition:transform .35s var(--ease),background .35s}
+.row.on{border-color:rgba(214,175,95,.45)}
+.row.on span{color:var(--ok)}
+.row.on span::before{content:attr(data-after)}
+.row.on i{background:var(--gold)}
+.row.on i::after{transform:translateX(20px);background:#17130a}
+
+/* przed / po: kolory */
+.compare{position:relative;aspect-ratio:21/9;border-radius:20px;overflow:hidden;border:1px solid var(--line);user-select:none;--x:50%}
+.compare svg{position:absolute;inset:0;width:100%;height:100%}
+.compare .after{filter:saturate(1.55) contrast(1.14) brightness(1.04);clip-path:inset(0 0 0 var(--x))}
+.compare .before{filter:saturate(.8) contrast(.92)}
+.compare .bar{position:absolute;top:0;bottom:0;left:var(--x);width:2px;background:#fff;pointer-events:none}
+.compare .bar::after{content:"‹ ›";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:42px;height:42px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center;font-weight:700}
+.compare .tag{position:absolute;top:14px;padding:4px 12px;border-radius:999px;background:rgba(0,0,0,.6);font-size:13px;pointer-events:none}
+.compare input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.compare:focus-within{outline:2px solid var(--gold);outline-offset:3px}
+
+.feature{display:grid;grid-template-columns:.8fr 1.2fr;gap:44px;align-items:center;margin-bottom:80px}
+.feature:nth-of-type(even) .text{order:2}
+.feature:nth-of-type(even){grid-template-columns:1.2fr .8fr}
+.feature h3{font-size:30px}
+.feature p{color:var(--muted);margin-top:12px}
+.feature ul{margin:18px 0 0;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:8px}
+.feature li{font-size:13px;border:1px solid var(--line);border-radius:999px;padding:4px 12px;color:var(--gold-l)}
+
+.safe{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.safe div{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:26px}
+.safe h3{font-size:19px;margin-bottom:8px}
+.safe p{color:var(--muted);font-size:15px}
+
+.end{text-align:center;padding:130px 0 90px}
+footer{border-top:1px solid var(--line);padding:24px 0;color:var(--muted);font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+
+/* wejście przy przewijaniu (tylko z JS, bez niego wszystko widać) */
+.js .reveal{opacity:0;transform:translateY(40px);transition:opacity .8s var(--ease),transform .9s var(--ease);transition-delay:var(--d,0s)}
+.js .reveal.left{transform:translateX(-50px)}
+.js .reveal.right{transform:translateX(50px)}
+.js .reveal.in{opacity:1;transform:none}
+
+@media (max-width:820px){
+  nav a:not(:last-child){display:none}
+  .flip{height:auto;margin-top:100px}
+  .flip .pin{position:static;height:auto}
+  .flip .cols,.feature,.feature:nth-of-type(even),.stats,.safe{grid-template-columns:1fr;gap:18px}
+  .feature{margin-bottom:64px}
+  .feature:nth-of-type(even) .text{order:0}
+  .compare{aspect-ratio:4/3}
+  section{padding-top:90px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  #snow{display:none}
+  .hero h1 em{animation:none}
+  .js .reveal{opacity:1;transform:none;transition:none}
+  #tilt{transform:none}
+}
+</style>
+<script>document.documentElement.classList.add('js')</script>
+</head>
+<body>
+<div id="progress"></div>
+<canvas id="snow" aria-hidden="true"></canvas>
+
+<header>
+  <div class="wrap">
+    <a class="brand" href="#"><i></i>LARP <span>BOOSTER</span></a>
+    <nav>
+      <a href="#przed-po">Przed i po</a>
+      <a href="#funkcje">Funkcje</a>
+      <a href="https://github.com/LarpClient/larp-booster">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="hero">
+    <div class="wrap">
+      <h1>Booster, którego<br><em>nie boisz się kliknąć.</em></h1>
+      <p>Tweaki Windowsa z wyjaśnieniami, FPS na ekranie, test komputera i porządki. W jednym czarno-złotym oknie.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/LarpClient/larp-booster/releases/latest/download/LarpBooster.exe">⬇ Pobierz za darmo</a>
+        <a class="btn" href="#przed-po">Zobacz przed i po</a>
+      </div>
+      <div class="small">Windows 10 i 11 · beta · napisany w Rust</div>
+      <div class="stage">
+        <div class="shot" id="tilt"><img src="img/start.webp" width="1200" height="600" alt="Ekran startowy Larp Boostera ze wskaźnikami procesora, karty graficznej, pamięci i pingu"></div>
+      </div>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap stats">
+      <div class="stat reveal"><b data-to="148">148</b><small>opisanych tweaków</small></div>
+      <div class="stat reveal" style="--d:.1s"><b data-to="11">11</b><small>wykresów na żywo (13 przy dwóch kartach)</small></div>
+      <div class="stat reveal" style="--d:.2s"><b data-to="0">0</b><small>kont, reklam i telemetrii</small></div>
+    </div>
+  </section>
+
+  <section class="flip" id="przed-po">
+    <div class="pin">
+      <div class="wrap cols">
+        <div class="reveal left">
+          <h2>Windows<br><span class="gold">przed i po</span></h2>
+          <p>Przewijaj. Każdy przełącznik to prawdziwy tweak z aplikacji i każdy da się cofnąć.</p>
+          <div class="count"><span id="on">0</span><small>z 7 włączonych</small></div>
+        </div>
+        <ul class="rows">
+          <li class="row"><b>Nagrywanie w tle</b><span data-before="Xbox nagrywa, choć nic nie zapisujesz" data-after="Wyłączone, karta zajmuje się grą"></span><i></i></li>
+          <li class="row"><b>Przyspieszenie myszy</b><span data-before="Ten sam ruch ręką, różny ruch celownika" data-after="Ruch 1:1, równe celowanie"></span><i></i></li>
+          <li class="row"><b>Klawisze trwałe</b><span data-before="5× Shift i okienko wyrzuca z gry" data-after="Nic nie wyskakuje"></span><i></i></li>
+          <li class="row"><b>Aktualizacje dla obcych</b><span data-before="Twoje łącze wysyła je innym komputerom" data-after="Łącze zostaje dla ciebie"></span><i></i></li>
+          <li class="row"><b>Start po zalogowaniu</b><span data-before="Windows czeka z uruchomieniem programów" data-after="Rusza od razu"></span><i></i></li>
+          <li class="row"><b>Sugestie i reklamy</b><span data-before="Podpowiadane aplikacje w Start" data-after="Spokój"></span><i></i></li>
+          <li class="row"><b>Rozszerzenia plików</b><span data-before="„faktura.pdf” może być programem" data-after="Widać „faktura.pdf.exe”"></span><i></i></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="head reveal">
+        <h2>Kolory <span class="gold">przed i po</span></h2>
+        <p>Soczystość i kontrast ponad to, co daje monitor. Przeciągnij suwak.</p>
+      </div>
+      <div class="compare reveal" id="compare">
+        <svg class="before" viewBox="0 0 1050 450" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b3f7a"/><stop offset=".55" stop-color="#c26a6f"/><stop offset="1" stop-color="#e9a95c"/></linearGradient></defs>
+          <g id="scene">
+            <rect width="1050" height="450" fill="url(#sky)"/>
+            <circle cx="700" cy="215" r="62" fill="#ffd98a"/>
+            <path d="M0 330 170 190l120 95 160-150 190 175 120-80 130 100 160-130v250H0z" fill="#5a4a72"/>
+            <path d="M0 370 130 290l150 75 170-100 180 110 200-85 220 80v80H0z" fill="#33415c"/>
+            <path d="M0 390q260-45 525 0t525-10v70H0z" fill="#27503f"/>
+            <g fill="#1b3a2c"><path d="m120 400 28-78 28 78z"/><path d="m170 410 22-62 22 62z"/><path d="m860 402 30-84 30 84z"/><path d="m918 412 22-60 22 60z"/></g>
+            <path d="M470 450q70-55 40-62t30-14h22q-55 14-10 24t-4 52z" fill="#4f86b8"/>
+          </g>
+        </svg>
+        <svg class="after" viewBox="0 0 1050 450" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#scene"/></svg>
+        <div class="bar"></div>
+        <span class="tag" style="left:14px">Przed</span><span class="tag" style="right:14px">Po</span>
+        <input type="range" min="0" max="100" value="50" aria-label="Porównanie kolorów przed i po">
+      </div>
+      <p class="small" style="text-align:center">Podgląd poglądowy. Efekt na twoim ekranie zależy od monitora i ustawień.</p>
+    </div>
+  </section>
+
+  <section id="funkcje">
+    <div class="wrap">
+      <div class="feature">
+        <div class="text reveal left">
+          <h3>Wiesz, co klikasz</h3>
+          <p>Każdy tweak mówi, co robi i czy jest bezpieczny. Poprzednia wartość zostaje zapisana.</p>
+          <ul><li>Gry</li><li>Prywatność</li><li>Zasilanie</li><li>Sieć</li></ul>
+        </div>
+        <div class="shot reveal right"><img loading="lazy" src="img/tweaki.webp" width="1200" height="760" alt="Lista tweaków z oznaczeniami bezpieczeństwa"></div>
+      </div>
+      <div class="feature">
+        <div class="text reveal right">
+          <h3>Widzisz, co hamuje grę</h3>
+          <p>Nagraj parę minut grania. Aplikacja powie, czy brakuje karty, procesora, czy pamięci.</p>
+          <ul><li>Overlay z FPS</li><li>1% low</li><li>Temperatury</li><li>SLI</li></ul>
+        </div>
+        <div class="shot reveal left"><img loading="lazy" src="img/wykresy.webp" width="1200" height="760" alt="Wykresy zużycia procesora i dwóch kart graficznych"></div>
+      </div>
+      <div class="feature">
+        <div class="text reveal left">
+          <h3>Zna twój sprzęt</h3>
+          <p>Skanuje procesor, karty, RAM, dyski i BIOS. Test mówi, co włączyć i gdzie to kliknąć.</p>
+          <ul><li>SSD i HDD</li><li>BIOS</li><li>Test komputera</li></ul>
+        </div>
+        <div class="shot reveal right"><img loading="lazy" src="img/pc.webp" width="1200" height="640" alt="Strona Mój PC z procesorem, kartami graficznymi i dyskami"></div>
+      </div>
+    </div>
+  </section>
+
+  <section style="padding-top:40px">
+    <div class="wrap safe">
+      <div class="reveal"><h3>Da się cofnąć</h3><p>Ten sam przełącznik przywraca to, co było. Punkt przywracania robisz jednym przyciskiem.</p></div>
+      <div class="reveal" style="--d:.1s"><h3>Nic po cichu</h3><p>Sprzątanie najpierw pokazuje, ile zwolni, i pyta przed usunięciem.</p></div>
+      <div class="reveal" style="--d:.2s"><h3>Cały kod na wierzchu</h3><p>Możesz zajrzeć na GitHuba i zbudować aplikację samemu.</p></div>
+    </div>
+  </section>
+
+  <div class="end wrap reveal">
+    <h2>Sprawdź na <span class="gold">swoim kompie</span></h2>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/LarpClient/larp-booster/releases/latest/download/LarpBooster.exe">⬇ Pobierz LarpBooster.exe</a>
+      <a class="btn" href="https://github.com/LarpClient/larp-booster">★ Zostaw gwiazdkę</a>
+    </div>
+    <p class="small">Plik nie jest podpisany: jeśli Windows ostrzeże, kliknij „Więcej informacji” → „Uruchom mimo to”.<br>Aplikacja prosi o administratora.</p>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 Larp Ecosystem</span>
+    <a href="https://larpclient.github.io/projects/">Wszystkie projekty →</a>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // wejście elementów i liczniki
+  const seen = new IntersectionObserver(list => list.forEach(e => {
+    if (!e.isIntersecting) return;
+    e.target.classList.add('in');
+    seen.unobserve(e.target);
+    const n = e.target.querySelector('b[data-to]');
+    if (!n || calm) return;
+    const to = +n.dataset.to, start = performance.now();
+    const step = t => {
+      const k = Math.min(1, (t - start) / 1200);
+      n.textContent = Math.round(to * (1 - Math.pow(1 - k, 3)));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }), { threshold: .15 });
+  document.querySelectorAll('.reveal').forEach(el => seen.observe(el));
+
+  // przewijanie: pasek, przechył zrzutu, przełączniki „przed i po”
+  const bar = document.getElementById('progress'), tilt = document.getElementById('tilt');
+  const flip = document.querySelector('.flip'), rows = [...document.querySelectorAll('.row')];
+  const counter = document.getElementById('on');
+  const clamp = v => Math.max(0, Math.min(1, v));
+  const scroll = () => {
+    const max = document.documentElement.scrollHeight - innerHeight;
+    bar.style.transform = `scaleX(${max > 0 ? scrollY / max : 0})`;
+    const t = clamp(scrollY / 420);
+    tilt.style.setProperty('--tilt', `${18 * (1 - t)}deg`);
+    tilt.style.setProperty('--zoom', .94 + .06 * t);
+    let on = 0;
+    if (getComputedStyle(flip.firstElementChild).position === 'sticky') {
+      const r = flip.getBoundingClientRect();
+      const p = clamp((62 - r.top) / (r.height - innerHeight + 62));
+      on = Math.min(rows.length, Math.floor(p * 1.25 * (rows.length + 1)));
+      rows.forEach((row, i) => row.classList.toggle('on', i < on));
+    } else {
+      // na telefonie każdy przełącza się, gdy dojedzie wyżej
+      rows.forEach(row => {
+        const lit = row.getBoundingClientRect().top < innerHeight * .65;
+        row.classList.toggle('on', lit);
+        on += lit;
+      });
+    }
+    counter.textContent = on;
+  };
+  addEventListener('scroll', scroll, { passive: true });
+  addEventListener('resize', scroll);
+  scroll();
+
+  const compare = document.getElementById('compare');
+  compare.querySelector('input').addEventListener('input', e => compare.style.setProperty('--x', e.target.value + '%'));
+
+  // śnieg, jak w aplikacji
+  if (calm) return;
+  const c = document.getElementById('snow'), g = c.getContext('2d');
+  let w, h, flakes;
+  const size = () => {
+    w = c.width = innerWidth; h = c.height = innerHeight;
+    flakes = Array.from({ length: Math.min(70, w / 18) }, () => ({ x: Math.random() * w, y: Math.random() * h, r: .6 + Math.random() * 1.6, v: .2 + Math.random() * .6, p: Math.random() * 6 }));
+  };
+  const fall = t => {
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = '#fff';
+    for (const f of flakes) {
+      f.y += f.v; f.x += Math.sin(t / 1600 + f.p) * .25;
+      if (f.y > h) { f.y = -4; f.x = Math.random() * w; }
+      g.globalAlpha = .25 + f.r / 4;
+      g.beginPath(); g.arc(f.x, f.y, f.r, 0, 7); g.fill();
+    }
+    requestAnimationFrame(fall);
+  };
+  addEventListener('resize', size);
+  size();
+  requestAnimationFrame(fall);
+})();
+</script>
+</body>
+</html>
