@@ -1,0 +1,11 @@
+target/
+*.exe
+*.png
+!docs/img/*.png
+
+# ustawienia i wyniki zapisywane obok programu
+overlay.json
+fps_history.json
+ui.json
+picture.json
+tests.json
