@@ -7,7 +7,7 @@ Tweaki z wyjaśnieniami, nakładka z FPS, test komputera i porządki. Napisany w
 
 ![Windows 10 i 11](https://img.shields.io/badge/Windows-10%20%7C%2011-d6af5f?style=flat-square&labelColor=111111)
 ![Rust](https://img.shields.io/badge/Rust-egui-d6af5f?style=flat-square&labelColor=111111)
-![Wersja 0.3.0 beta](https://img.shields.io/badge/wersja-0.3.0%20beta-d6af5f?style=flat-square&labelColor=111111)
+![Wersja 0.3.1 beta](https://img.shields.io/badge/wersja-0.3.1%20beta-d6af5f?style=flat-square&labelColor=111111)
 
 ### [Strona](https://larpclient.github.io/larp-booster/) · [⬇ Pobierz LarpBooster.exe](https://github.com/LarpClient/larp-booster/releases/latest/download/LarpBooster.exe)
 
