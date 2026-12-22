@@ -5,6 +5,9 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime};
 
+use windows::core::PWSTR;
+use windows::Win32::UI::Controls::Dialogs::{GetOpenFileNameW, OFN_FILEMUSTEXIST, OFN_NOCHANGEDIR, OFN_PATHMUSTEXIST, OPENFILENAMEW};
+use windows::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow;
 use windows::Win32::Foundation::{CloseHandle, HANDLE, HWND};
 use windows::Win32::System::Threading::{GetExitCodeProcess, INFINITE, WaitForSingleObject};
 use windows::Win32::UI::Shell::{IsUserAnAdmin, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, SHEmptyRecycleBinW, ShellExecuteExW, ShellExecuteW};
@@ -141,6 +144,26 @@ pub fn set_service_start(service: &str, start: u32) -> Result<(), String> {
         _ => return Err("nieznany typ uruchamiania usługi".into()),
     };
     hidden("sc", &["config", service, "start=", kind])
+}
+
+/// Okno wyboru pliku gry; skrót z pulpitu od razu zamienia się w plik, na który wskazuje.
+pub fn pick_game() -> Option<PathBuf> {
+    let mut file = [0u16; 1024];
+    let mut dialog = OPENFILENAMEW {
+        lStructSize: size_of::<OPENFILENAMEW>() as u32,
+        hwndOwner: unsafe { GetActiveWindow() },
+        lpstrFilter: w!("Gry i skróty (*.exe, *.lnk)\0*.exe;*.lnk\0"),
+        lpstrFile: PWSTR(file.as_mut_ptr()),
+        nMaxFile: file.len() as u32,
+        lpstrTitle: w!("Wybierz plik gry albo jej skrót z pulpitu"),
+        Flags: OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_NOCHANGEDIR,
+        ..Default::default()
+    };
+    if !unsafe { GetOpenFileNameW(&mut dialog) }.as_bool() {
+        return None;
+    }
+    let end = file.iter().position(|&c| c == 0)?;
+    Some(PathBuf::from(String::from_utf16_lossy(&file[..end])))
 }
 
 /// Okno „Optymalizuj dyski” (defragmentacja HDD, TRIM dla SSD).

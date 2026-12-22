@@ -171,7 +171,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     ui.add_space(14.0);
     label(ui, "Ustawienia Windows dla tej gry", light(24.0), TEXT);
     if state.target.as_ref().is_none_or(|t| t.game != game.name) {
-        let mut target = Target { game: game.name.clone(), files: crate::games::executables(&game.name, &game.path, app.history.main_exe(&game.path)), file: 0, on: [false; 4] };
+        let mut target = Target { game: game.name.clone(), files: crate::games::executables(&game.name, &game.path, game.launch.as_ref().filter(|_| game.source == "Dodane").map(|f| f.to_lowercase()).as_deref().or(app.history.main_exe(&game.path))), file: 0, on: [false; 4] };
         target.read();
         state.target = Some(target);
     }

@@ -20,7 +20,7 @@ Tweaki z wyjaśnieniami, nakładka z FPS, test komputera i porządki. Napisany w
 | | |
 |---|---|
 | **148 tweaków** | Gry, sterowanie, zasilanie, sieć, odchudzanie, prywatność, pasek i wygląd. Każdy opisany i oznaczony jako bezpieczny albo „przeczytaj najpierw”. |
-| **Gry** | Wykrywa gry ze Steama i Epica oraz Robloxa, Minecrafta, VALORANT i LoL-a. |
+| **Gry** | Wykrywa gry ze Steama, Epica, GOG-a, Ubisoftu, EA, Battle.neta, Rockstara, Xboxa i Riotu oraz Robloxa i Minecrafta. Resztę dodasz ręcznie. |
 | **Boosty** | Presety ustawień (maks FPS, zbalansowany, ładna grafika) i opcje Windowsa dla pliku gry. |
 | **Overlay** | FPS, 1% low, procesor, karta, temperatury, VRAM, moc, RAM, ping, zegar, wykres i celownik. `Ctrl+Shift+O` chowa. |
 | **Obraz** | Soczystość (NVIDIA Digital Vibrance), jasność, kontrast, gamma i ciepło barw. |

@@ -36,6 +36,15 @@ pub fn show(app: &mut App, ui: &mut Ui) {
             if ghost_button(ui, "Odśwież").clicked() {
                 app.scan(ui.ctx());
             }
+            if gold_button(ui, "Dodaj grę").clicked()
+                && let Some(file) = crate::system::pick_game()
+            {
+                crate::games::add(file);
+                app.library.source = 0;
+                app.library.search.clear();
+                app.toasts.ok("Gra dodana.");
+                app.scan(ui.ctx());
+            }
             ui.add(
                 egui::TextEdit::singleline(&mut app.library.search)
                     .hint_text("Szukaj…")
@@ -59,14 +68,17 @@ pub fn show(app: &mut App, ui: &mut Ui) {
         shown.sort_by_key(|&i| std::cmp::Reverse(app.games[i].played));
     }
     if shown.is_empty() {
-        label(ui, "Nic tu nie ma. Zainstaluj grę albo zmień filtr.", font(14.0), MUTED);
+        label(ui, "Nic tu nie ma. Kliknij „Dodaj grę” i wskaż plik gry albo jej skrót z pulpitu.", font(14.0), MUTED);
         return;
     }
+    label(ui, "Brakuje gry? „Dodaj grę” i wskaż jej skrót. Dodaną usuniesz prawym przyciskiem.", font(12.5), MUTED);
+    ui.add_space(4.0);
 
     let gap = 16.0;
     let columns = ((ui.available_width() + gap) / (210.0 + gap)).floor().max(1.0) as usize;
     let width = (ui.available_width() - gap * (columns - 1) as f32) / columns as f32;
     let mut picked = None;
+    let mut removed = None;
     for row in shown.chunks(columns) {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = gap;
@@ -79,12 +91,23 @@ pub fn show(app: &mut App, ui: &mut Ui) {
                 if appear < 1.0 {
                     ui.ctx().request_repaint();
                 }
-                if tile(ui, game, texture, width, appear, "Boostuj").clicked() {
+                let response = tile(ui, game, texture, width, appear, "Boostuj");
+                if response.clicked() {
                     picked = Some(i);
+                }
+                if response.secondary_clicked() && game.source == "Dodane" {
+                    removed = Some(i);
                 }
             }
         });
         ui.add_space(gap - 10.0);
+    }
+    if let Some(i) = removed {
+        crate::games::remove(&app.games[i]);
+        app.games.remove(i);
+        app.toasts.ok("Usunięta z listy (plików nie ruszałem).");
+        app.scan(ui.ctx());
+        return;
     }
     if let Some(i) = picked {
         app.boost.game = app.games[i].name.clone();
