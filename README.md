@@ -9,6 +9,8 @@ Tweaki z wyjaśnieniami, nakładka z FPS, test komputera i porządki. Napisany w
 ![Rust](https://img.shields.io/badge/Rust-egui-d6af5f?style=flat-square&labelColor=111111)
 ![Wersja 0.3.0 beta](https://img.shields.io/badge/wersja-0.3.0%20beta-d6af5f?style=flat-square&labelColor=111111)
 
+### [⬇ Pobierz LarpBooster.exe](https://github.com/LarpClient/larp-booster/releases/latest/download/LarpBooster.exe)
+
 ![Ekran startowy](docs/img/start.png)
 
 </div>
@@ -54,6 +56,10 @@ Tweaki z wyjaśnieniami, nakładka z FPS, test komputera i porządki. Napisany w
 
 Aplikacja prosi o administratora raz, przy starcie, bo część tweaków i licznik FPS go wymagają.
 Zamknięcie okna chowa ją do ikony przy zegarze. Prawy klik → **Zamknij całkowicie**.
+
+## Uruchomienie
+
+Włóż `LarpBooster.exe` do własnego folderu i odpal. Plik nie jest podpisany, więc Windows może ostrzec: „Więcej informacji” → „Uruchom mimo to”.
 
 ## Budowanie
 
