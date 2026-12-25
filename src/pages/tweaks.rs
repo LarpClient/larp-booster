@@ -7,7 +7,7 @@ use eframe::egui::{self, Sense, Ui};
 use crate::App;
 use crate::system::Change;
 use crate::theme::*;
-use crate::tweaks::{GROUPS, PROFILES, Risk, TWEAKS, available, caveat, changed_by_us, is_on};
+use crate::tweaks::{FPS_TIERS, GROUPS, PROFILES, Risk, TWEAKS, Tweak, asks_powercfg, available, caveat, changed_by_us, fps, is_on};
 
 #[derive(Default)]
 pub struct State {
@@ -17,6 +17,8 @@ pub struct State {
     /// tego w tym Windowsie nie ma
     missing: HashSet<&'static str>,
     group: usize,
+    /// 0: wszystkie, dalej kolejne progi zysku FPS
+    tier: usize,
     search: String,
     only_safe: bool,
     only_on: bool,
@@ -32,8 +34,16 @@ pub struct Snapshot {
 
 /// Odczyt z systemu (wolny, bo pyta też powercfg), robiony w tle.
 pub fn read_system() -> Snapshot {
+    // każde pytanie o zasilanie to osobny proces powercfg, więc pytamy o wszystkie naraz
+    let on = std::thread::scope(|scope| {
+        let (slow, fast): (Vec<_>, Vec<_>) = TWEAKS.iter().partition(|t| asks_powercfg(t));
+        let jobs: Vec<_> = slow.into_iter().map(|t| (t.id, scope.spawn(move || is_on(t)))).collect();
+        let mut on: HashMap<&'static str, bool> = fast.into_iter().map(|t| (t.id, is_on(t))).collect();
+        on.extend(jobs.into_iter().map(|(id, job)| (id, job.join().unwrap_or(false))));
+        on
+    });
     Snapshot {
-        on: TWEAKS.iter().map(|t| (t.id, is_on(t))).collect(),
+        on,
         changed: TWEAKS.iter().filter(|t| changed_by_us(t)).map(|t| t.id).collect(),
         missing: TWEAKS.iter().filter(|t| !available(t)).map(|t| t.id).collect(),
     }
@@ -96,7 +106,12 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     });
     ui.add_space(6.0);
 
-    let mut options = vec!["Wszystkie"];
+    let mut tiers = vec!["Wszystkie"];
+    tiers.extend(FPS_TIERS.iter().map(|f| f.label()));
+    segmented(ui, "tier", &tiers, &mut app.tweaks.tier);
+    label(ui, "Podział to ocena, nie pomiar. Ile dało u ciebie, sprawdzisz licznikiem FPS z zakładki Overlay przed i po.", font(12.5), MUTED);
+
+    let mut options = vec!["Każda kategoria"];
     options.extend(GROUPS);
     segmented(ui, "group", &options, &mut app.tweaks.group);
     ui.horizontal(|ui| {
@@ -127,6 +142,7 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     let shown: Vec<_> = TWEAKS
         .iter()
         .filter(|t| state.group == 0 || GROUPS[state.group - 1] == t.group)
+        .filter(|t| state.tier == 0 || FPS_TIERS[state.tier - 1] == fps(t.id))
         .filter(|t| !state.only_safe || t.risk == Risk::Safe)
         .filter(|t| !state.only_on || state.is_on(t.id))
         .filter(|t| needle.is_empty() || format!("{} {}", t.name, t.short).to_lowercase().contains(&needle))
@@ -137,7 +153,18 @@ pub fn show(app: &mut App, ui: &mut Ui) {
     if shown.is_empty() {
         label(ui, "Nic nie pasuje. Zmień filtr albo szukaną frazę.", font(14.0), MUTED);
     }
-    for tweak in shown {
+    // najpierw to, co daje najwięcej, z nagłówkiem nad każdym progiem
+    let mut ordered: Vec<&Tweak> = shown;
+    ordered.sort_by_key(|t| FPS_TIERS.iter().position(|f| *f == fps(t.id)));
+    let mut section = None;
+    for tweak in ordered {
+        let tier = fps(tweak.id);
+        if section != Some(tier) {
+            section = Some(tier);
+            ui.add_space(8.0);
+            label(ui, tier.label(), bold(17.0), GOLD_LIGHT);
+            label(ui, tier.about(), font(12.5), MUTED);
+        }
         let open = state.open == Some(tweak.id);
         let is_on = state.is_on(tweak.id);
         let gone = state.is_missing(tweak.id);

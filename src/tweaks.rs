@@ -66,7 +66,11 @@ pub struct Tweak {
 pub const GROUPS: [&str; 8] = ["Gry", "Sterowanie", "Zasilanie", "Sieć i system", "Odchudzanie", "Prywatność", "Eksplorator i pasek", "Wygląd"];
 
 /// Gotowe zestawy na jedno kliknięcie; tylko bezpieczne tweaki.
-pub const PROFILES: [(&str, &[&str]); 4] = [
+pub const PROFILES: [(&str, &[&str]); 5] = [
+    ("Max FPS", &[
+        "game_mode", "capture_off", "gamebar_popups", "windowed_opt", "core_parking", "cooling_active", "delivery_p2p",
+        "widgets_off", "recall_off", "preinstalled", "svc_diagtrack", "ceip_off", "appcompat_off",
+    ]),
     ("Lżejszy Windows", &[
         "svc_diagtrack", "svc_dmwap", "ceip_off", "appcompat_off", "recall_off", "widgets_off", "search_highlights",
         "maps_update", "device_meta", "preinstalled", "svc_maps", "paint_ai", "notepad_ai", "click_to_do", "ink_off", "svc_retail",
@@ -79,6 +83,61 @@ pub const PROFILES: [(&str, &[&str]); 4] = [
 ];
 
 include!("tweak_list.rs");
+
+/// Ile tweak może dać klatek. To ocena tego, na co wpływa, a nie pomiar na tym komputerze.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Fps {
+    Big,
+    Medium,
+    Small,
+    None,
+}
+
+pub const FPS_TIERS: [Fps; 4] = [Fps::Big, Fps::Medium, Fps::Small, Fps::None];
+
+impl Fps {
+    pub fn label(self) -> &'static str {
+        match self {
+            Fps::Big => "Duży boost",
+            Fps::Medium => "Średni boost",
+            Fps::Small => "Mały boost",
+            Fps::None => "Bez FPS",
+        }
+    }
+
+    pub fn about(self) -> &'static str {
+        match self {
+            Fps::Big => "Potrafią dać wyraźnie więcej klatek, o ile to, co wyłączają, było u ciebie włączone.",
+            Fps::Medium => "Trochę więcej klatek albo wyraźnie mniej przycięć.",
+            Fps::Small => "Zwalniają zasoby w tle; w średnim FPS różnica jest zwykle w granicach błędu.",
+            Fps::None => "Wygoda, prywatność i wygląd. Na klatki nie wpływają.",
+        }
+    }
+}
+
+const BIG: &[&str] = &["vbs_off", "hvci_off", "high_perf"];
+const MEDIUM: &[&str] = &[
+    "game_mode", "capture_off", "hags", "core_parking", "cpu_boost", "energy_pref", "power_throttling", "bg_apps", "edge_bg",
+    "chrome_bg", "maintenance_off",
+];
+const SMALL: &[&str] = &[
+    "windowed_opt", "fse_global", "mm_games", "responsiveness", "foreground_boost", "cpu_min", "cooling_active", "usb_suspend",
+    "pcie_power", "timer_global", "svc_sysmain", "svc_search", "svc_diagtrack", "ceip_off", "appcompat_off", "store_updates",
+    "delivery_p2p", "preinstalled", "silent_apps", "onedrive_off", "phone_link", "xbox_services", "edge_extras", "widgets_off",
+    "recall_off", "copilot_off", "nv_telemetry", "transparency", "window_anim",
+];
+
+pub fn fps(id: &str) -> Fps {
+    if BIG.contains(&id) {
+        Fps::Big
+    } else if MEDIUM.contains(&id) {
+        Fps::Medium
+    } else if SMALL.contains(&id) {
+        Fps::Small
+    } else {
+        Fps::None
+    }
+}
 
 /// Co może popsuć albo zmienić tweak z etykietą „Przeczytaj najpierw”.
 pub fn caveat(id: &str) -> Option<&'static str> {
@@ -123,6 +182,12 @@ pub fn caveat(id: &str) -> Option<&'static str> {
         "phone_link" => "Aplikacja „Łącze z telefonem” przestanie działać.",
         "edge_telemetry" => "Edge pokaże „zarządzane przez organizację”.",
         "find_device" => "Zgubionego laptopa nie namierzysz z konta.",
+        "vbs_off" => "Słabsza ochrona systemu. WSL2, maszyny wirtualne i niektóre anty-cheaty mogą przestać działać.",
+        "cpu_boost" => "Więcej ciepła i hałasu; na laptopie krótsza bateria.",
+        "energy_pref" => "Procesor bierze więcej prądu także przy zwykłej pracy.",
+        "maintenance_off" => "Dyski nie będą same optymalizowane (TRIM, defragmentacja). Rób to czasem ręcznie.",
+        "chrome_bg" => "Chrome pokaże „zarządzane przez organizację”, a rozszerzenia nie działają po zamknięciu.",
+        "toasts_off" => "Nie zobaczysz powiadomień z komunikatorów, poczty ani alarmów z aplikacji.",
         _ => return None,
     })
 }
@@ -210,6 +275,11 @@ pub fn restore_entry(path: &str, name: &str, key: &str) -> Result<(), String> {
 
 pub fn has_entry(path: &str, name: &str, key: &str, value: &str) -> bool {
     entry_of(&text_at(Hive::User, path, name), key).as_deref() == Some(value)
+}
+
+/// Czy sprawdzenie stanu wymaga uruchomienia `powercfg` (wolne).
+pub fn asks_powercfg(tweak: &Tweak) -> bool {
+    tweak.ops.iter().any(|op| matches!(op, Op::Power { .. } | Op::PowerPlan(_)))
 }
 
 /// Czy tweak jest teraz włączony w systemie (niezależnie od tego, kto go włączył).
@@ -408,6 +478,15 @@ mod tests {
         set(&TEST, false).unwrap();
         assert!(!is_on(&TEST));
         windows_registry::CURRENT_USER.remove_tree(PATH).unwrap();
+    }
+
+    #[test]
+    fn fps_lists_name_real_tweaks_once() {
+        let all: Vec<&str> = [BIG, MEDIUM, SMALL].concat();
+        for (i, id) in all.iter().enumerate() {
+            assert!(find(id).is_some(), "{id}");
+            assert!(!all[i + 1..].contains(id), "{id}");
+        }
     }
 
     #[test]
